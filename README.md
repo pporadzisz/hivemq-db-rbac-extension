@@ -1,6 +1,6 @@
 # HiveMQ RBAC Extension (PostgreSQL) + Django Admin
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![CI](https://github.com/pporadzisz/hivemq-db-rbac-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/pporadzisz/hivemq-db-rbac-extension/actions/workflows/ci.yml)
 
 A role-based access control (RBAC) solution for HiveMQ that stores MQTT users,
 roles and topic permissions in PostgreSQL and manages them from Django admin.
@@ -26,7 +26,7 @@ GitHub Releases.
 ### 1. Django package
 
 ```bash
-pip install "https://github.com/OWNER/REPO/releases/download/v1.0.0/django_hivemq_rbac-0.1.0-py3-none-any.whl"
+pip install "https://github.com/pporadzisz/hivemq-db-rbac-extension/releases/download/v1.0.0/django_hivemq_rbac-0.1.0-py3-none-any.whl"
 ```
 
 Add `"hivemq_rbac"` to `INSTALLED_APPS`, configure PostgreSQL and run:
@@ -47,7 +47,7 @@ Download the extension ZIP from the latest release and unpack it into HiveMQ's
 
 ```bash
 curl -fsSL -o /tmp/extension.zip \
-  "https://github.com/OWNER/REPO/releases/download/v1.0.0/hivemq-db-rbac-extension-1.0.0.zip"
+  "https://github.com/pporadzisz/hivemq-db-rbac-extension/releases/download/v1.0.0/hivemq-db-rbac-extension-1.0.0.zip"
 unzip /tmp/extension.zip -d /opt/hivemq/extensions/
 ```
 
@@ -61,7 +61,7 @@ FROM alpine:3.20 AS unpack
 ARG VERSION=1.0.0
 RUN apk add --no-cache curl unzip \
     && curl -fsSL -o /tmp/ext.zip \
-       "https://github.com/OWNER/REPO/releases/download/v${VERSION}/hivemq-db-rbac-extension-${VERSION}.zip" \
+       "https://github.com/pporadzisz/hivemq-db-rbac-extension/releases/download/v${VERSION}/hivemq-db-rbac-extension-${VERSION}.zip" \
     && unzip -q /tmp/ext.zip -d /ext
 
 FROM hivemq/hivemq-ce:latest

@@ -131,7 +131,7 @@ FROM alpine:3.20 AS unpack
 ARG VERSION=1.0.0
 RUN apk add --no-cache curl unzip \
     && curl -fsSL -o /tmp/ext.zip \
-       "https://github.com/OWNER/REPO/releases/download/v${VERSION}/hivemq-db-rbac-extension-${VERSION}.zip" \
+       "https://github.com/pporadzisz/hivemq-db-rbac-extension/releases/download/v${VERSION}/hivemq-db-rbac-extension-${VERSION}.zip" \
     && unzip -q /tmp/ext.zip -d /ext
 
 FROM hivemq/hivemq-ce:latest
