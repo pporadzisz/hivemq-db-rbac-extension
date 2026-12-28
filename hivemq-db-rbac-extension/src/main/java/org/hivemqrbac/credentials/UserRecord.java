@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026 HiveMQ DB RBAC contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.hivemqrbac.credentials;
+
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public final class UserRecord {
+
+    private final long id;
+    private final @NotNull String username;
+    private final @NotNull String password;
+    private final @NotNull List<RoleRecord> roles;
+
+    public UserRecord(
+            final long id,
+            final @NotNull String username,
+            final @NotNull String password,
+            final @NotNull List<RoleRecord> roles) {
+        this.id = id;
+        this.username = username;
+        this.password = password;
+        this.roles = Collections.unmodifiableList(new ArrayList<>(roles));
+    }
+
+    public long id() {
+        return id;
+    }
+
+    public @NotNull String username() {
+        return username;
+    }
+
+    public @NotNull String password() {
+        return password;
+    }
+
+    public @NotNull List<RoleRecord> roles() {
+        return roles;
+    }
+
+    @Override
+    public @NotNull String toString() {
+        return "UserRecord{" + "id=" + id + ", username='" + username + "', roles=" + roles + '}';
+    }
+}

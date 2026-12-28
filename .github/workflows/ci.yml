@@ -1,0 +1,294 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to test and build (defaults to the current ref)"
+        required: false
+        type: string
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EXTENSION_DIR: hivemq-db-rbac-extension
+  PYTHON_DIR: django-hivemq-rbac
+
+jobs:
+  extension:
+    name: HiveMQ extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hivemq_rbac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hivemq_rbac_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit and PostgreSQL integration tests
+        working-directory: ${{ env.EXTENSION_DIR }}
+        env:
+          HIVEMQ_RBAC_PG_TEST: "1"
+          HIVEMQ_RBAC_PG_HOST: 127.0.0.1
+          HIVEMQ_RBAC_PG_PORT: "5432"
+          HIVEMQ_RBAC_PG_DB: hivemq_rbac_test
+          HIVEMQ_RBAC_PG_USER: postgres
+          HIVEMQ_RBAC_PG_PASSWORD: postgres
+        run: ./gradlew --no-daemon test
+
+      - name: Build extension artifacts
+        working-directory: ${{ env.EXTENSION_DIR }}
+        run: ./gradlew --no-daemon hivemqExtensionJar hivemqExtensionZip
+
+      - name: Verify extension artifacts
+        working-directory: ${{ env.EXTENSION_DIR }}
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version=//p' gradle.properties | tr -d '\r')"
+          JAR="build/hivemq-extension/hivemq-db-rbac-extension-${VERSION}.jar"
+          ZIP="build/hivemq-extension/hivemq-db-rbac-extension-${VERSION}.zip"
+          test -f "$JAR"
+          test -f "$ZIP"
+
+          # License and attribution files must be present in both artifacts.
+          jar tf "$JAR" | grep -qx 'LICENSE'
+          jar tf "$JAR" | grep -qx 'NOTICE'
+          jar tf "$JAR" | grep -q 'META-INF/services/com.hivemq.extension.sdk.api.ExtensionMain'
+          jar tf "$JAR" | grep -qx 'org/postgresql/Driver.class'
+          unzip -l "$ZIP" | grep -q 'hivemq-db-rbac-extension/LICENSE'
+          unzip -l "$ZIP" | grep -q 'hivemq-db-rbac-extension/NOTICE'
+          unzip -l "$ZIP" | grep -q 'hivemq-db-rbac-extension/conf/config.xml'
+          unzip -l "$ZIP" | grep -q 'hivemq-extension.xml'
+
+          # The embedded password generator must match the original HiveMQ vector.
+          HASH="$(java -jar "$JAR" --password 'pass1' \
+            --salt 'XSPQPtRLc3N1kHRGPP4hn92JW7emp8n9' \
+            --iterations 100 -q)"
+          EXPECTED='WFNQUVB0UkxjM04xa0hSR1BQNGhuOTJKVzdlbXA4bjk=:100:FY12nwpUEbBK9EKQ/Aw/rQKSoA7jXsC0HKELwU2mLCVU39bJVK0zf4NemuFeDOHPO4BW1nOjxi6NporkC6rUog=='
+          test "$HASH" = "$EXPECTED"
+
+      - name: Upload extension artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hivemq-extension
+          path: |
+            ${{ env.EXTENSION_DIR }}/build/hivemq-extension/hivemq-db-rbac-extension-*.jar
+            ${{ env.EXTENSION_DIR }}/build/hivemq-extension/hivemq-db-rbac-extension-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  python:
+    name: Django 4.1.4 (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hivemq_rbac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hivemq_rbac_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Django==4.1.4" psycopg2-binary
+
+      - name: Check migrations are complete
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: |
+          python -m django makemigrations hivemq_rbac --check --dry-run \
+            --settings=tests.settings --pythonpath=.
+
+      - name: Run tests against PostgreSQL
+        working-directory: ${{ env.PYTHON_DIR }}
+        env:
+          HIVEMQ_RBAC_TEST_POSTGRES: "1"
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: hivemq_rbac_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        run: python -m django test tests --settings=tests.settings --pythonpath=. -v 2
+
+      - name: Run tests against SQLite
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: python -m django test tests --settings=tests.settings --pythonpath=. -v 1
+
+  python-django:
+    name: Django ${{ matrix.django-version }} (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        django-version: ["4.2", "5.0", "5.1", "5.2", "6.0", "6.1"]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hivemq_rbac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hivemq_rbac_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: ${{ env.PYTHON_DIR }}
+        env:
+          DJANGO_VERSION: ${{ matrix.django-version }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Django~=${DJANGO_VERSION}.0" psycopg2-binary
+
+      - name: Check migrations are complete
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: |
+          python -m django makemigrations hivemq_rbac --check --dry-run \
+            --settings=tests.settings --pythonpath=.
+
+      - name: Run tests against PostgreSQL
+        working-directory: ${{ env.PYTHON_DIR }}
+        env:
+          HIVEMQ_RBAC_TEST_POSTGRES: "1"
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "5432"
+          POSTGRES_DB: hivemq_rbac_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        run: python -m django test tests --settings=tests.settings --pythonpath=. -v 2
+
+      - name: Run tests against SQLite
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: python -m django test tests --settings=tests.settings --pythonpath=. -v 1
+
+  python-package:
+    name: Build Python package
+    needs: [python, python-django]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tooling
+        run: |
+          python -m pip install --upgrade pip build twine
+
+      - name: Build wheel and sdist
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: python -m build
+
+      - name: Validate package metadata
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: twine check dist/*
+
+      - name: Smoke-test installed wheel
+        working-directory: ${{ env.PYTHON_DIR }}
+        run: |
+          set -euo pipefail
+          python -m venv /tmp/hivemq-rbac-smoke
+          /tmp/hivemq-rbac-smoke/bin/python -m pip install --quiet --upgrade pip
+          /tmp/hivemq-rbac-smoke/bin/python -m pip install --quiet \
+            "Django==4.1.4" dist/django_hivemq_rbac-*.whl
+          /tmp/hivemq-rbac-smoke/bin/python - <<'PY'
+          import django
+          import hivemq_rbac
+          from hivemq_rbac.passwords import hash_password
+
+          assert django.get_version() == "4.1.4"
+          salt = "XSPQPtRLc3N1kHRGPP4hn92JW7emp8n9"
+          expected = (
+              "WFNQUVB0UkxjM04xa0hSR1BQNGhuOTJKVzdlbXA4bjk=:100:"
+              "FY12nwpUEbBK9EKQ/Aw/rQKSoA7jXsC0HKELwU2mLCVU39bJVK0zf4NemuFeDOHPO4BW1nOjxi6NporkC6rUog=="
+          )
+          assert hash_password("pass1", salt=salt, iterations=100) == expected
+          print("django-hivemq-rbac", hivemq_rbac.__version__, "OK")
+          PY
+
+      - name: Upload Python distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: |
+            ${{ env.PYTHON_DIR }}/dist/*.whl
+            ${{ env.PYTHON_DIR }}/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<extension-configuration>
+
+    <!-- Interval in seconds between reloads of users, roles and permissions from PostgreSQL -->
+    <credentials-reload-interval>60</credentials-reload-interval>
+
+    <!-- Optional list of names of listeners this extension is used for
+    <listener-names>
+        <listener-name>my-listener</listener-name>
+        <listener-name>my-listener-2</listener-name>
+    </listener-names> -->
+
+    <!-- If passwords stored in PostgreSQL are HASHED or PLAIN -->
+    <password-type>HASHED</password-type>
+
+    <!-- false (default): failed authentication rejects the client
+         true: failed authentication delegates to the next extension/default behaviour -->
+    <next-extension-instead-of-fail>false</next-extension-instead-of-fail>
+
+    <!-- PostgreSQL connection used as the RBAC data source.
+         Every value may reference an environment variable using ${VARIABLE_NAME};
+         the password may also be supplied through HIVEMQ_RBAC_DB_PASSWORD when left empty. -->
+    <database>
+        <host>localhost</host>
+        <port>5432</port>
+        <name>hivemq_rbac</name>
+        <user>hivemq_rbac</user>
+        <password></password>
+        <!-- Optional PostgreSQL schema (default: public / connection default) -->
+        <schema></schema>
+        <!-- disable, allow, prefer, require, verify-ca or verify-full -->
+        <ssl-mode>prefer</ssl-mode>
+        <connection-timeout-seconds>5</connection-timeout-seconds>
+        <socket-timeout-seconds>10</socket-timeout-seconds>
+    </database>
+
+</extension-configuration>

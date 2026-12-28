@@ -1,0 +1,163 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish as a GitHub Release (e.g. v1.0.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  EXTENSION_DIR: hivemq-db-rbac-extension
+  PYTHON_DIR: django-hivemq-rbac
+
+jobs:
+  verify-version:
+    name: Verify release tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Check tag format and versions
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid tag '$TAG': expected vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+
+          EXTENSION_VERSION="$(sed -n 's/^version=//p' "$EXTENSION_DIR/gradle.properties" | tr -d '\r')"
+          PYTHON_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$PYTHON_DIR/pyproject.toml" | head -1)"
+          test -n "$EXTENSION_VERSION"
+          test -n "$PYTHON_VERSION"
+
+          echo "Release tag:       $TAG"
+          echo "Extension version: $EXTENSION_VERSION"
+          echo "Django version:    $PYTHON_VERSION"
+
+          {
+            echo "### Release versions"
+            echo ""
+            echo "| Component | Version |"
+            echo "|---|---|"
+            echo "| HiveMQ extension | \`$EXTENSION_VERSION\` |"
+            echo "| django-hivemq-rbac | \`$PYTHON_VERSION\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # The tag identifies the extension release; the Django package keeps
+          # its own version and is attached to the same GitHub Release.
+          if [ "$TAG" != "v$EXTENSION_VERSION" ]; then
+            echo "Tag '$TAG' does not match extension version 'v$EXTENSION_VERSION'." >&2
+            echo "Update $EXTENSION_DIR/gradle.properties or create the matching tag." >&2
+            exit 1
+          fi
+
+  ci:
+    name: Tests and builds
+    needs: verify-version
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish GitHub Release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Download extension artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: hivemq-extension
+          path: release-assets
+
+      - name: Download Python artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: release-assets
+
+      - name: Prepare release files and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find release-assets -maxdepth 2 -type f -exec cp {} release/ \;
+          cp LICENSE release/LICENSE
+          cp "$EXTENSION_DIR/NOTICE" release/NOTICE
+          cp "$PYTHON_DIR/NOTICE" release/NOTICE-django-hivemq-rbac
+          (
+            cd release
+            sha256sum \
+              hivemq-db-rbac-extension-*.jar \
+              hivemq-db-rbac-extension-*.zip \
+              django_hivemq_rbac-*.whl \
+              django_hivemq_rbac-*.tar.gz \
+              LICENSE \
+              NOTICE \
+              NOTICE-django-hivemq-rbac > SHA256SUMS
+            cat SHA256SUMS
+          )
+          ls -lh release
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* \
+              --title "$TAG" \
+              --generate-notes \
+              --verify-tag
+          fi
+
+  publish-pypi:
+    name: Publish Django package to PyPI (optional)
+    needs: ci
+    if: ${{ vars.PUBLISH_TO_PYPI == 'true' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/django-hivemq-rbac
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download Python artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+
+      - name: Publish to PyPI (Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

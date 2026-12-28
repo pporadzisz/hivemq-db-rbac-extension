@@ -1,0 +1,35 @@
+HiveMQ DB RBAC Extension and django-hivemq-rbac
+Copyright 2026 HiveMQ DB RBAC contributors
+
+This repository is based on and derives from the HiveMQ File Role Based Access Control Extension:
+    HiveMQ File Role Based Access Control Extension
+    Copyright 2018-present HiveMQ GmbH
+    https://github.com/hivemq/hivemq-file-rbac-extension
+    Licensed under the Apache License, Version 2.0
+
+Modifications made by the HiveMQ DB RBAC contributors include replacing the XML
+credentials store with a PostgreSQL-backed store, adding database configuration,
+and providing a separate Django integration package. Files derived from the original
+work retain their original copyright notices and carry notices describing the changes.
+
+Third-party components bundled in the extension JAR:
+    PostgreSQL JDBC Driver (org.postgresql:postgresql)
+        Copyright (c) 1997, PostgreSQL Global Development Group
+        BSD 2-Clause License; license text is included in the JAR as META-INF/LICENSE
+    SCRAM and StringPrep libraries bundled by the PostgreSQL JDBC Driver
+        (com.ongres.scram:scram-client, com.ongres.scram:scram-common,
+         com.ongres.stringprep:saslprep, com.ongres.stringprep:stringprep)
+        License texts are included in the JAR under META-INF/licenses/
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use the contents of this repository except in
+compliance with the License.
+You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.

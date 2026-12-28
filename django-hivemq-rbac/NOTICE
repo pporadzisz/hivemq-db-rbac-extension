@@ -1,0 +1,30 @@
+django-hivemq-rbac
+Copyright 2026 HiveMQ DB RBAC contributors
+
+This package provides Django models, migrations and admin integration for the
+HiveMQ DB RBAC Extension, which is based on and derives from the
+HiveMQ File Role Based Access Control Extension:
+    HiveMQ File Role Based Access Control Extension
+    Copyright 2018-present HiveMQ GmbH
+    https://github.com/hivemq/hivemq-file-rbac-extension
+    Licensed under the Apache License, Version 2.0
+
+The password hash format and the permission/substitution model are compatible
+with the original extension. No source files from the original extension are
+copied into this Python package; the shared concepts are reimplemented here.
+
+This package depends on Django (BSD-3-Clause), which is not bundled in this
+distribution.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use the contents of this repository except in
+compliance with the License.
+You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
