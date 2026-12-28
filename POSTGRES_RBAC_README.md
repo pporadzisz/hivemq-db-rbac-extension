@@ -106,15 +106,18 @@ During development the following were verified:
 
 Workflows live in `.github/workflows/`:
 
-- `ci.yml` — on every push/PR runs Java tests + PostgreSQL integration, builds
-  and verifies the extension JAR/ZIP, tests the Django package (Django 4.1.4
-  on Python 3.8–3.12 and Django 4.2–6.1 on Python 3.12, SQLite and
-  PostgreSQL), checks migrations, and builds, validates and smoke-tests the
-  wheel/sdist.
-- `release.yml` — triggered by a `vMAJOR.MINOR.PATCH` tag or manually through
-  `workflow_dispatch`; verifies the tag matches the extension version, runs
-  CI, and publishes a GitHub Release with the JAR, ZIP, wheel, sdist,
-  `LICENSE`, `NOTICE` and `SHA256SUMS`.
+- `ci.yml` — reusable workflow invoked only by `release.yml`; runs Java tests
+  + PostgreSQL integration, builds and verifies the extension JAR/ZIP, tests
+  the Django package (Django 4.1.4 on Python 3.8–3.12 and Django 4.2–6.1 on
+  Python 3.12, SQLite and PostgreSQL), checks migrations, and builds, validates
+  and smoke-tests the wheel/sdist.
+- `release.yml` — triggered by a `vMAJOR.MINOR.PATCH` tag (or manually through
+  `workflow_dispatch` for an existing tag); verifies the tag matches the
+  extension version, runs CI, and publishes a GitHub Release with the JAR,
+  ZIP, wheel, sdist, `LICENSE`, `NOTICE` and `SHA256SUMS`.
+
+Regular commits and pull requests do not trigger workflows; CI runs only for a
+release tag.
 
 Releasing a new version:
 

@@ -1,17 +1,12 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - "**"
-  pull_request:
   workflow_call:
     inputs:
       ref:
         description: "Git ref to test and build (defaults to the current ref)"
         required: false
         type: string
-  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

@@ -76,7 +76,8 @@ the password generator.
 
 Workflows live in `.github/workflows/`:
 
-- **`ci.yml`** — runs on every push/PR:
+- **`ci.yml`** — reusable workflow invoked only by `release.yml` (no
+  branch-push or pull-request runs):
   - Java unit tests and JDBC integration tests against PostgreSQL 16,
   - builds and verifies the HiveMQ extension JAR/ZIP (licenses, service
     descriptor, JDBC driver, password generator vector),
@@ -84,13 +85,16 @@ Workflows live in `.github/workflows/`:
     3.8–3.12, plus Django 4.2, 5.0, 5.1, 5.2, 6.0 and 6.1 on Python 3.12,
   - checks migrations are complete, builds wheel/sdist, validates metadata with
     `twine` and smoke-tests the installed wheel.
-- **`release.yml`** — runs on tags matching `vMAJOR.MINOR.PATCH` or manually
-  via `workflow_dispatch` for an existing tag:
+- **`release.yml`** — runs on tags matching `vMAJOR.MINOR.PATCH` (or manually
+  via `workflow_dispatch` for an existing tag):
   - verifies the tag matches the extension version in
     `hivemq-db-rbac-extension/gradle.properties`,
   - runs the full CI workflow,
   - publishes a GitHub Release with the JAR, ZIP, wheel, sdist, `LICENSE`,
     `NOTICE` files and `SHA256SUMS`.
+
+Regular commits and pull requests do not trigger CI or consume runner minutes;
+everything runs only for a release tag.
 
 Creating a release:
 
